@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="360" height="900" viewBox="0 0 360 900">
+<defs>
+ <pattern id="dot" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1" fill="#627a48" opacity=".36"/></pattern>
+ <linearGradient id="fade"><stop stop-color="white"/><stop offset=".7" stop-color="#333"/><stop offset="1" stop-color="black"/></linearGradient>
+ <mask id="mask"><rect width="360" height="900" fill="url(#fade)"/></mask>
+ <g id="layer" fill="#edf1db" stroke="#64834e" stroke-width="1.8" stroke-linejoin="round"><path d="M0 0 65 -33 130 0V10L65 44 0 10Z"/><path fill="#f9faef" d="M0 0 65 -33 130 0 65 34Z"/><path d="M65 34V44"/></g>
+ <g id="stack"><use xlink:href="#layer" y="46"/><use xlink:href="#layer" y="23"/><use xlink:href="#layer"/><path d="M58 -10 40 -1 58 8 M72 -10 90 -1 72 8M70 -13 60 11" stroke-width="3"/></g>
+ <g id="box" fill="#fbfcf1" stroke-width="1.7"><path d="M0 0 27 -14 54 0 54 30 27 44 0 30Z"/><path d="M0 0 27 14 54 0 M27 14V44" fill="none"/></g>
+ <g id="node" fill="#f9fbec" stroke-width="2"><circle r="5"/></g>
+</defs>
+<rect width="360" height="900" fill="url(#dot)" mask="url(#mask)" opacity=".55"/>
+<g stroke="#5c7b43" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.5" opacity=".78">
+<path d="M-8 80 76 122 174 72V-10M76 122V198L34 220V336M174 72 243 107 332 62" />
+<path d="M-12 35 84 83 143 53V-8M-4 168 47 194V233L12 251V370" stroke-dasharray="4 6"/>
+<use xlink:href="#box" x="147" y="50"/><use xlink:href="#box" x="49" y="100"/><use xlink:href="#node" x="243" y="107"/><use xlink:href="#node" x="34" y="336"/>
+<path d="M-5 456H34V523M34 523V603L86 631V747M34 559 4 574V657M86 722 203 781 321 721M203 781V918M-8 826 86 779 175 824V917"/>
+<use xlink:href="#node" x="34" y="456"/><use xlink:href="#node" x="34" y="523"/>
+<use xlink:href="#box" x="7" y="582"/><use xlink:href="#stack" x="21" y="705"/>
+<use xlink:href="#box" x="176" y="763"/><use xlink:href="#node" x="175" y="824"/>
+<path d="M260 905V823L348 779M-15 866 70 823 99 838V914" stroke-dasharray="4 6"/>
+<g stroke-width="2.4"><path d="M20 376 7 387 20 398M46 376 59 387 46 398M39 371 27 404"/></g>
+</g></svg>
