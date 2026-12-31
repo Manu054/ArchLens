@@ -15,11 +15,13 @@ from fastapi.staticfiles import StaticFiles
 from models import DB, Base, engine, Repo, Run, Source, Symbol, Dependency
 from auth import current, db, router
 from oauth import router as oauth_router
+from insights import router as insights_router
 from analyze import github, extract, parse, LIMIT
 
 app = FastAPI(title="ArchLens")
 app.include_router(router)
 app.include_router(oauth_router)
+app.include_router(insights_router)
 
 
 @app.middleware("http")

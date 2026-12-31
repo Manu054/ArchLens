@@ -117,3 +117,23 @@ def test_cycle_and_src_layout():
     paths = {"src/app.py", "src/account.py"}
     assert parse("src/app.py", "import account", paths)["links"] == ["src/account.py"]
     assert parse("src/account.py", "import app", paths)["links"] == ["src/app.py"]
+
+
+def test_snapshot_views(client):
+    register(client)
+    data = archive(
+        {"a.py": "import b\nif True: pass", "b.py": "import a", "c.py": "import b"}
+    )
+    rid = client.post(
+        "/api/repos", data={"name": "loop"}, files={"file": ("loop.zip", data)}
+    ).json()
+    root = f"/api/runs/{rid}"
+    small = client.get(root + "/map").json()
+    assert len(small) == 3 and all(set(f) == {"path", "links"} for f in small)
+    metrics = client.get(root + "/quality").json()["files"]
+    assert {f["path"] for f in metrics if f["cycle"]} == {"a.py", "b.py"}
+    assert sum(f["decisions"] for f in metrics) == 1
+    assert next(f for f in metrics if f["path"] == "b.py")["incoming"] == 2
+    register(client, "other@example.com")
+    for route in ["/map", "/quality"]:
+        assert client.get(root + route).status_code == 404
