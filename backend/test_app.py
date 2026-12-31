@@ -137,3 +137,19 @@ def test_snapshot_views(client):
     register(client, "other@example.com")
     for route in ["/map", "/quality"]:
         assert client.get(root + route).status_code == 404
+
+
+def test_bad_imports_do_not_queue_runs(client):
+    register(client)
+    upload = {"file": ("project.zip", archive({"lib.py": "pass"}))}
+    url = "https://github.com/example/demo"
+    for fields, files in [
+        ({"name": "   "}, upload),
+        ({"name": "demo", "url": url}, upload),
+        ({"name": "demo"}, {"file": ("bad.zip", b"no archive")}),
+        ({"name": "demo", "url": "https://example.org/demo"}, None),
+        ({"name": "demo", "url": url, "branch": "../main"}, None),
+        ({"name": "demo"}, None),
+    ]:
+        assert client.post("/api/repos", data=fields, files=files).status_code == 400
+    assert client.get("/api/runs").json() == []

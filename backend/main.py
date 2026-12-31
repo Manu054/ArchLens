@@ -1,4 +1,4 @@
-import time, zipfile, httpx, logging
+import io, time, zipfile, httpx, logging
 from collections import Counter
 from pathlib import Path
 from fastapi import (
@@ -16,7 +16,7 @@ from models import DB, Base, engine, Repo, Run, Source, Symbol, Dependency
 from auth import current, db, router
 from oauth import router as oauth_router
 from insights import router as insights_router
-from analyze import github, extract, parse, LIMIT
+from analyze import github, github_slug, extract, parse, LIMIT
 
 app = FastAPI(title="ArchLens")
 app.include_router(router)
@@ -160,9 +160,22 @@ def create(
     u=Depends(current),
     s=Depends(db),
 ):
-    data = file.file.read(LIMIT + 1) if file else None
-    if not url and (not data or len(data) > LIMIT):
-        raise HTTPException(400, "Upload a ZIP up to 12 MiB")
+    name, url, branch = name.strip(), url.strip(), branch.strip()
+    if not name:
+        raise HTTPException(400, "Enter a repository name")
+    if bool(url) == (file is not None):
+        raise HTTPException(400, "Choose either a GitHub repository or a ZIP")
+    data = None
+    if file is not None:
+        branch = "ZIP"
+        data = file.file.read(LIMIT + 1)
+        if len(data) > LIMIT or not zipfile.is_zipfile(io.BytesIO(data)):
+            raise HTTPException(400, "Upload a valid ZIP up to 12 MiB")
+    else:
+        try:
+            github_slug(url, branch)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
     repo = Repo(
         owner=u.id,
         name=name,

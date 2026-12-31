@@ -28,13 +28,28 @@ ignore = set(
 )
 
 
-def github(url, branch=None):
+def github_slug(url, branch=None):
     match = re.fullmatch(
         r"https://github\.com/([\w.-]+/[\w.-]+?)(?:\.git)?/?", url, re.ASCII
     )
     if not match or any(x in (".", "..") for x in match[1].split("/")):
         raise ValueError("Enter a public GitHub repository URL")
-    slug = match[1]
+    if branch is not None and (
+        not branch
+        or ".." in branch
+        or len(branch) > 255
+        or branch.startswith("/")
+        or branch.endswith("/")
+        or "//" in branch
+        or any(c.isspace() for c in branch)
+        or "." in branch.split("/")
+    ):
+        raise ValueError("Invalid branch")
+    return match[1]
+
+
+def github(url, branch=None):
+    slug = github_slug(url, branch)
     with httpx.Client(timeout=25) as client:
         if branch is None:
             api = "https://api.github.com/repos/" + slug
@@ -53,8 +68,6 @@ def github(url, branch=None):
                     )
                 ),
             )
-        if not branch or ".." in branch or len(branch) > 255:
-            raise ValueError("Invalid branch")
         data = bytearray()
         with client.stream(
             "GET",
