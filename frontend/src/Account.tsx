@@ -1,5 +1,6 @@
+import { Diagram } from "./Diagram";
 import { useEffect, useState } from "react";
-import { Art, Brand } from "./Landing";
+import { Brand } from "./Landing";
 import { api, go, User } from "./data";
 import { Eye, ArrowRight } from "lucide-react";
 export function Account({
@@ -130,6 +131,14 @@ export function Account({
   const form = (
     <form className="stack account" onSubmit={submit}>
       <h2>{title}</h2>
+      {page === "verify" && (
+        <p>
+          Confirm your email address to finish setting up your ArchLens account.
+        </p>
+      )}
+      {page === "forgot" && (
+        <p>Enter your account email to receive a password reset link.</p>
+      )}
       {settings && (
         <div>
           {user?.email} ·{" "}
@@ -317,9 +326,9 @@ export function Account({
         <h2>
           One map.
           <br />
-          Your entire codebase.
+          <b>Your entire codebase.</b>
         </h2>
-        <Art />
+        <Diagram />
       </section>
       <main>
         <Brand />

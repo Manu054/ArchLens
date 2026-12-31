@@ -32,6 +32,7 @@ import {
 } from "./Insights";
 import "@fontsource-variable/inter";
 import "./style.css";
+import "./studio.css";
 const pages = [
   ["dashboard", "Dashboard", LayoutDashboard],
   ["repositories", "Repositories", FolderGit2],
@@ -70,7 +71,7 @@ const help = [
 ];
 function App() {
   const [hash, route] = useState(location.hash.slice(1)),
-    [light, theme] = useState(localStorage.theme === "light"),
+    [light, theme] = useState(localStorage.theme !== "dark"),
     [user, save] = useState<User | null>(),
     [runs, load] = useState<Run[]>([]),
     [files, data] = useState<FileInfo[]>([]),
@@ -358,6 +359,7 @@ function App() {
               }}
             >
               <Search />
+              <span>Search workspace</span>
               <kbd>Ctrl K</kbd>
             </button>
             <Theme {...{ light, toggle }} />
@@ -378,13 +380,13 @@ function App() {
             animate={{ opacity: 1, y: 0 }}
           >
             <div className="row between heading">
-              <h1>{title}</h1>
+              <h1>{page === "dashboard" ? "Workspace overview" : title}</h1>
               {demoMode ? (
                 <a href={user ? "#dashboard" : "#signup"} className="chip">
                   Demo · CommerceHub / main ↗
                 </a>
               ) : (
-                page === "dashboard" && (
+                ["repositories", "history"].includes(page) && (
                   <a className="btn primary" href="#new">
                     <Plus /> New analysis
                   </a>

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { Diagram, MapCard } from "./Diagram";
+
 import {
   ArrowRight,
   Play,
@@ -35,181 +36,6 @@ export function Theme({ light, toggle }) {
     <button className="ghost" aria-label="Switch theme" onClick={toggle}>
       {light ? <Moon /> : <Sun />}
     </button>
-  );
-}
-const items = [
-  ["React Frontend", CodeXml, "#67d9fc"],
-  ["API Gateway", Network, "#b99cff"],
-  ["Auth Service", ShieldCheck, "#7fe2bd"],
-  ["Order Service", Box, "#b99cff"],
-  ["PostgreSQL", Database, "#75adff"],
-  ["Redis Cache", HardDrive, "#ff987d"],
-] as const;
-export function Art() {
-  const [hover, set] = useState(-1);
-  return (
-    <div className="art">
-      <svg
-        viewBox="0 0 1040 338"
-        role="img"
-        aria-label="Interactive sample architecture"
-      >
-        <defs>
-          <linearGradient id="plate" x2=".35" y2="1">
-            <stop stopColor="#c5abff" />
-            <stop offset=".42" stopColor="#8855f5" />
-            <stop offset="1" stopColor="#48249a" />
-          </linearGradient>
-          <linearGradient id="side">
-            <stop stopColor="#371e78" />
-            <stop offset=".49" stopColor="#ab86ff" />
-            <stop offset=".52" stopColor="#6c3ed6" />
-            <stop offset="1" stopColor="#2f1662" />
-          </linearGradient>
-          <pattern
-            id="dots"
-            width="20"
-            height="20"
-            patternUnits="userSpaceOnUse"
-          >
-            <circle cx="10" cy="10" r=".95" fill="currentColor" opacity=".21" />
-          </pattern>
-        </defs>
-        <rect width="100%" height="100%" fill="url(#dots)" opacity=".7" />
-        {[0, 1, 2].map((i) => (
-          <path
-            key={i}
-            d="M520 80L710 174 520 268 330 174Z"
-            fill="none"
-            stroke="#9d77ff"
-            strokeOpacity=".19"
-            transform={
-              "translate(520 174) scale(" +
-              (1 + i * 0.22) +
-              ") translate(-520 -174)"
-            }
-          />
-        ))}
-        {items.map(([name, Icon, c], i) => {
-          const j = i % 3,
-            right = i > 2,
-            x = right ? (j === 1 ? 820 : 764) : j === 1 ? 40 : 96,
-            y = 58 + j * 110;
-          const path =
-            "M" +
-            (right ? x : x + 180) +
-            " " +
-            y +
-            " h" +
-            (right ? -48 : 48) +
-            " C" +
-            (right ? 640 : 400) +
-            " " +
-            y +
-            " " +
-            (right ? 680 : 360) +
-            " 168 520 168";
-          return (
-            <g
-              key={i}
-              style={{
-                opacity: hover < 0 || hover === i ? 1 : 0.28,
-                transition: "opacity .3s",
-              }}
-              onMouseOver={() => set(i)}
-              onMouseLeave={() => set(-1)}
-            >
-              <path
-                id={"line" + i}
-                d={path}
-                stroke={c}
-                fill="none"
-                strokeWidth={hover === i ? 2 : 1.2}
-                opacity=".68"
-              />
-              <circle
-                r="3"
-                fill={c}
-                style={{ filter: "drop-shadow(0 0 5px " + c + ")" }}
-              >
-                <animateMotion
-                  dur={3 + (i % 3) + "s"}
-                  repeatCount="indefinite"
-                  path={path}
-                />
-              </circle>
-              <g transform={"translate(" + x + " " + (y - 27) + ")"}>
-                <rect
-                  width="180"
-                  height="54"
-                  rx="12"
-                  fill="var(--card)"
-                  stroke={hover === i ? c : "var(--line)"}
-                />
-                <rect
-                  x="11"
-                  y="10"
-                  width="34"
-                  height="34"
-                  rx="8"
-                  fill={c}
-                  opacity=".12"
-                />
-                <Icon x={17} y={16} width={22} height={22} color={c} />
-                <text
-                  x="55"
-                  y="32"
-                  fill="currentColor"
-                  fontSize="14"
-                  fontWeight="550"
-                >
-                  {name}
-                </text>
-                <circle cx={right ? 0 : 180} cy={27} r="3" fill={c} />
-              </g>
-            </g>
-          );
-        })}
-        <g className="float">
-          {[2, 1, 0].map((i) => (
-            <g
-              key={i}
-              transform={"translate(520 " + (132 + i * 34) + ")"}
-              style={{ filter: "drop-shadow(0 8px 14px #7a41fb80)" }}
-            >
-              <path
-                d="M-110 0V14Q-110 20 -100 25L-12 69Q0 75 12 69L100 25Q110 20 110 14V0"
-                fill="url(#side)"
-                stroke="#bb94ff"
-              />
-              <path
-                d="M-100 -9L-12 -53Q0 -59 12 -53L100 -9Q120 0 100 10L12 54Q0 60 -12 54L-100 10Q-120 0 -100 -9"
-                fill={i ? "#352066" : "url(#plate)"}
-                stroke="#dcc6ff"
-                strokeWidth="2"
-              />
-            </g>
-          ))}
-          <path
-            d="M480 145L520 105 560 145 520 131"
-            stroke="white"
-            strokeWidth="8"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            fill="none"
-          />
-          <ellipse
-            cx="520"
-            cy="133"
-            rx="10"
-            ry="6"
-            fill="#855aff"
-            stroke="white"
-            strokeWidth="5"
-          />
-        </g>
-      </svg>
-    </div>
   );
 }
 export const features = [
@@ -288,29 +114,52 @@ export function Landing({ light, toggle, user }) {
         animate={{ opacity: 1, y: 0 }}
         className="hero"
       >
-        <a className="chip" href="#demo/assistant">
-          <span className="dot" /> AI-powered architecture intelligence{" "}
-          <ChevronRight />
-        </a>
-        <h1>
-          See the architecture
-          <br />
-          <em>behind your code.</em>
-        </h1>
-        <p>
-          Turn complex repositories into interactive architecture maps. <br />
-          Explore dependencies, understand changes, and navigate with
-          confidence.
-        </p>
-        <div className="row center">
-          <a href={start} className="btn primary">
-            Analyze a repository <ArrowRight />
-          </a>
-          <a href="#demo/explorer" className="btn">
-            <Play /> Explore live demo
-          </a>
+        <div className="copy">
+          <small>Architecture explorer</small>
+          <h1>
+            Your codebase,
+            <br />
+            <em>mapped.</em>
+          </h1>
+          <p>
+            Turn a repository into an interactive architecture map. Trace
+            dependencies and see which files a change could affect.
+          </p>
+          <div className="row">
+            <a className="btn primary" href={start}>
+              Analyze a repository <ArrowRight />
+            </a>
+            <a className="btn" href="#demo/explorer">
+              <Play /> Explore demo
+            </a>
+          </div>
         </div>
-        <Art />
+        <MapCard />
+        <div className="grid3 foot">
+          {[
+            [
+              Layers,
+              "Map your architecture",
+              "Explore modules, files and functions.",
+            ],
+            [
+              Network,
+              "Trace dependencies",
+              "Follow imports across your project.",
+            ],
+            [
+              Route,
+              "Assess change impact",
+              "Identify files that may need retesting.",
+            ],
+          ].map(([Icon, t, d]: any) => (
+            <div key={t}>
+              <Icon />
+              <h3>{t}</h3>
+              <p>{d}</p>
+            </div>
+          ))}
+        </div>{" "}
       </motion.section>
       <section id="sec0">
         <small>CAPABILITIES</small>
@@ -358,7 +207,7 @@ export function Landing({ light, toggle, user }) {
           <div className="row">
             <Server /> CommerceHub / Interactive demo
           </div>
-          <Art />
+          <Diagram />
           <a className="btn" href="#demo/overview">
             Open sample workspace <ArrowRight />
           </a>
