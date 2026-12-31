@@ -511,7 +511,11 @@ export function Versions({
         {item.path} · {item.state}
       </h3>
       <Suspense fallback="Loading diff…">
-        <Code original={item.left?.code || ""} value={item.right?.code || ""} />
+        <Code
+          language={item.language}
+          original={item.left?.code || ""}
+          value={item.right?.code || ""}
+        />
       </Suspense>
     </div>
   );

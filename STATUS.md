@@ -7,8 +7,10 @@
 | Analysis | Python AST and Tree-sitter for JS, JSX, TS and TSX. Extracts definitions and basic internal static imports. Counts physical lines. Selected other extensions have structure and language counts only. |
 | Explorer | React Flow and Dagre file graph, searchable folders and symbols, internal paths, selected-file cycles, source inspector and PNG export. Symbol selections navigate to lines. Graph edges remain file-level. The canvas limits rendering to 80 files around the selection. |
 | Change impact | Reverse traversal estimates potential file-level dependents. The scenario selector does not simulate execution or predict breakage. |
-| Comparison | Three CommerceHub fixtures with synchronized views, changes and Monaco diffs. No live branch-to-branch comparison yet. |
-| Quality and assistant | Demo-only import counts, sample complexity and guided responses. No live LLM or full code-smell engine. |
+| Dashboard | Recent repositories, run history, quick import and a six-file preview of the latest completed analysis. New accounts see a labeled CommerceHub sample. |
+| Comparison | Compare two stored analyses by relative file path with synchronized views, dependency counts and Monaco diffs. Import each branch separately. Renames appear as removal and addition. |
+| Quality | Counts direct internal dependencies and dependents and flags files in multi-file cycles. Python decision counts include conditions, loops, exception handlers and extra boolean operands. This is a file-level indicator, not a complete complexity metric. |
+| Assistant | Guided CommerceHub sample responses only. No LLM is connected. |
 | Documentation | Generated locally from real analysis results. Markdown edits stay in the current view until exported. |
 
 ## Operational limits

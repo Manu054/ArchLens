@@ -70,7 +70,7 @@ export const features = [
     "quality",
   ],
   [
-    "AI Assistant",
+    "AI Assistant · Demo",
     MessagesSquare,
     "Ask sample questions with source references.",
     "assistant",

@@ -696,7 +696,9 @@ textarea {
     gap: 32px;
   }
   .workspace header select {
-    max-width: 34%;
+    max-width: 43%;
+    text-overflow: ellipsis;
+    padding-inline: 4px;
   }
   .workspace header button[title="Notifications"] {
     display: none;

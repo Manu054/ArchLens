@@ -91,7 +91,8 @@ export function Graph({
                 {short(f.path)}
               </div>
               <span>
-                {f.language} · {f.links.length} imports
+                {f.language} · {f.links.length}{" "}
+                {f.links.length === 1 ? "import" : "imports"}
               </span>
             </div>
           ),
@@ -139,7 +140,7 @@ export function Graph({
         onNodeClick={(_, n) => pick(n.id)}
         minZoom={0.06}
         maxZoom={2}
-        fitViewOptions={{ padding: 0.07 }}
+        fitViewOptions={{ padding: 0.17, maxZoom: 1.25 }}
         fitView={!sync}
         viewport={sync}
         onViewportChange={change}

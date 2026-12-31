@@ -54,7 +54,9 @@ Set environment variables in your shell before starting the server. See [backend
 1. Sign up, finish onboarding, and choose **New analysis**. Paste a public GitHub URL, fetch branches and select a branch. Alternatively upload a ZIP containing two files. Put `import helper` into main.py and `def greet(): return "Hello"` into helper.py.
 2. Open the explorer. An arrow from main.py to helper.py represents an import. Select helper.py and choose Change Impact to see main.py as a potential dependent.
 3. Review unresolved imports and coverage, open the source inspector, or export the map as PNG. Use Documentation to edit and download a generated Markdown summary or print to PDF.
-4. Select CommerceHub for the sample comparison, code quality and assistant experiences. The sample data is defined in [demo.ts](frontend/src/demo.ts) and never enters your analysis history.
+4. Open Code Quality to review internal imports and dependents. Filter by circular imports and select any file to inspect its source.
+5. Analyze a second branch or updated ZIP. Open Version Comparison and select two completed snapshots. Paths are matched exactly, so keep the same root directory layout in both ZIPs. Use Table to find added, removed and modified files, then select one to see the code diff.
+6. Select CommerceHub for the sample assistant and guided examples. The sample data is defined in [demo.ts](frontend/src/demo.ts) and never enters your analysis history.
 
 ## Tests and API
 
@@ -70,6 +72,8 @@ Run `python -m pytest -q` from backend with its virtual environment active. Run 
 | GET /api/github?url=… | Public metadata and first 100 branches |
 | POST /api/repos | Multipart form with name and file, or URL and branch. Returns a run ID |
 | GET /api/runs, /api/runs/{id} | Poll status and read results |
+| GET /api/runs/{id}/map | Dashboard preview of up to six files and their internal links |
+| GET /api/runs/{id}/quality | Per-file coupling, cycle membership and Python decision counts |
 | POST /api/cancel/{id} | Request cancellation at a processing boundary |
 | POST, DELETE /api/repos/{id} | Reanalyze or delete a repository and its runs |
 
