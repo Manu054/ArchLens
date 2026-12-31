@@ -28,6 +28,8 @@ import {
   Overview,
   Docs,
   Quality,
+  LiveQuality,
+  LiveVersions,
   Versions,
 } from "./Insights";
 import "@fontsource-variable/inter";
@@ -177,9 +179,17 @@ function App() {
     }[page] ||
     "Page not found";
   const link = (p: string) => {
-    if (["versions", "assistant", "quality"].includes(p)) return "#demo/" + p;
+    if (p === "assistant") return "#demo/" + p;
     if (
-      ["overview", "explorer", "dependencies", "impact", "docs"].includes(p)
+      [
+        "overview",
+        "explorer",
+        "dependencies",
+        "impact",
+        "docs",
+        "versions",
+        "quality",
+      ].includes(p)
     ) {
       const last = runs.find((x) => x.status === "Complete");
       return (
@@ -254,9 +264,17 @@ function App() {
       case "impact":
         return <Impact {...props} />;
       case "versions":
-        return demoMode ? <Versions /> : missing;
+        return demoMode ? (
+          <Versions />
+        ) : (
+          <LiveVersions key={run.id} {...{ run, runs, files }} />
+        );
       case "quality":
-        return demoMode ? <Quality /> : missing;
+        return demoMode ? (
+          <Quality />
+        ) : (
+          <LiveQuality key={run.id} {...{ run, open }} />
+        );
       case "assistant":
         return demoMode ? <Assistant open={open} /> : missing;
       case "docs":

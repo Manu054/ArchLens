@@ -1,8 +1,8 @@
-import { useState, lazy, Suspense, useMemo } from "react";
+import { useEffect, useState, lazy, Suspense, useMemo } from "react";
 import Markdown from "react-markdown";
 import { Graph } from "./Graph";
 import { sample, snapshot } from "./demo";
-import { FileInfo, download, related, short, Run, date } from "./data";
+import { api, FileInfo, download, related, short, Run, date } from "./data";
 import { Metrics, Languages, repeat } from "./Workspace";
 import { Sparkles, ArrowUpRight } from "lucide-react";
 const Code = lazy(() => import("./Code"));
@@ -166,15 +166,204 @@ export function Impact({
     </div>
   );
 }
-export function Versions() {
+type QualityRow = {
+  path: string;
+  lines: number;
+  incoming: number;
+  outgoing: number;
+  cycle: boolean;
+  decisions: number | null;
+  unresolved: number;
+};
+export function LiveQuality({
+  run,
+  open,
+}: {
+  run: Run;
+  open: (path: string) => void;
+}) {
+  const [report, set] = useState<{
+    dependencies: boolean;
+    files: QualityRow[];
+  }>();
+  const [err, fail] = useState("");
+  const [onlyCycles, filter] = useState(false);
+  useEffect(() => {
+    let active = true;
+    api("runs/" + run.id + "/quality")
+      .then((data) => active && set(data))
+      .catch((e) => active && fail(String(e)));
+    return () => {
+      active = false;
+    };
+  }, [run.id]);
+  if (!report) return <p>{err || "Reading dependencies…"}</p>;
+  const cycles = report.files.filter((f) => f.cycle);
+  return (
+    <div className="stack">
+      <Metrics
+        values={{
+          Files: report.files.length,
+          Lines: run.stats.lines,
+          ...(report.dependencies
+            ? {
+                "Internal imports": run.stats.dependencies,
+                "Files in cycles": cycles.length,
+              }
+            : {}),
+        }}
+      />
+      <div className="card stack">
+        <div className="row between">
+          <h2>Module coupling</h2>
+          {!!cycles.length && (
+            <button onClick={() => filter(!onlyCycles)}>
+              {onlyCycles ? "Show all files" : "Show cycles only"}
+            </button>
+          )}
+        </div>
+        <p>
+          {report.dependencies
+            ? "Review circular imports first. Changes to files with many dependents may affect several parts of the project."
+            : "Dependency resolution was off for this analysis. Import again with Resolve dependencies enabled to see coupling."}
+        </p>
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>File</th>
+                <th>Dependents</th>
+                <th>Imports</th>
+                <th>In cycle</th>
+                <th>Decision points</th>
+                <th>Lines</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(onlyCycles ? cycles : report.files).map((f) => (
+                <tr key={f.path}>
+                  <td>
+                    <button onClick={() => open(f.path)}>
+                      {f.path}
+                      <ArrowUpRight />
+                    </button>
+                  </td>
+                  <td>{report.dependencies ? f.incoming : "—"}</td>
+                  <td>{report.dependencies ? f.outgoing : "—"}</td>
+                  <td>
+                    {report.dependencies ? (f.cycle ? "Yes" : "No") : "—"}
+                  </td>
+                  <td>{f.decisions ?? "—"}</td>
+                  <td>{f.lines}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Counts cover resolved internal imports. Decision points count Python
+          conditions, loops, exception handlers and boolean branches. A dash
+          means unavailable.
+        </p>
+      </div>
+    </div>
+  );
+}
+export function LiveVersions({
+  run,
+  runs,
+  files,
+}: {
+  run: Run;
+  runs: Run[];
+  files: FileInfo[];
+}) {
+  const choices = runs.filter((r) => r.status === "Complete");
+  const [start, setStart] = useState(
+    choices.find((r) => r.repo === run.repo && r.id !== run.id)?.id ??
+      choices.find((r) => r.id !== run.id)?.id,
+  );
+  const [end, setEnd] = useState(run.id);
+  const [pair, set] = useState<{
+    start: number;
+    end: number;
+    data: FileInfo[][];
+  }>();
+  const [error, fail] = useState("");
+  useEffect(() => {
+    let active = true;
+    fail("");
+    if (start && start !== end) {
+      const load = (id: number) =>
+        id === run.id ? Promise.resolve(files) : api("runs/" + id);
+      Promise.all([load(start), load(end)])
+        .then((data) => active && set({ start, end, data }))
+        .catch((e) => active && fail(String(e)));
+    }
+    return () => {
+      active = false;
+    };
+  }, [start, end, files, run.id]);
+  if (choices.length < 2)
+    return (
+      <div className="card stack">
+        <h2>Compare two analyses</h2>
+        <p>
+          Import another branch or a revised ZIP to compare it with {run.name}.
+        </p>
+        <a href="#new">Import another snapshot →</a>
+      </div>
+    );
+  const label = (r: Run) => r.name + " / " + r.branch + " · #" + r.id;
+  const select = (value, change) => (
+    <select value={value} onChange={(e) => change(+e.target.value)}>
+      {choices.map((r) => (
+        <option key={r.id} value={r.id}>
+          {label(r)}
+        </option>
+      ))}
+    </select>
+  );
+  return (
+    <div className="stack">
+      <div className="card row">
+        <label>Base snapshot{select(start, setStart)}</label>
+        <label>Target snapshot{select(end, setEnd)}</label>
+        <p>
+          Files are matched by relative path. Choose snapshots of the same
+          project for a meaningful comparison.
+        </p>
+      </div>
+      {start === end ? (
+        <p>Choose two different snapshots.</p>
+      ) : error ? (
+        <p role="alert">{error}</p>
+      ) : pair && pair.start === start && pair.end === end ? (
+        <Versions
+          key={start + "-" + end}
+          data={pair.data}
+          labels={[start, end].map((id) =>
+            label(choices.find((r) => r.id === id)!),
+          )}
+        />
+      ) : (
+        <p>Loading snapshots…</p>
+      )}
+    </div>
+  );
+}
+export function Versions({
+  data,
+  labels,
+}: { data?: FileInfo[][]; labels?: string[] } = {}) {
   const [from, a] = useState(0),
-    [to, b] = useState(2),
+    [to, b] = useState(data ? 1 : 2),
     [mode, set] = useState("Unified"),
     [focus, pick] = useState("services/orders.ts"),
     [sync, move] = useState({ x: 15, y: 18, zoom: 0.32 });
   const [old, next, all, states] = useMemo(() => {
-    const old = snapshot(from),
-      next = snapshot(to);
+    const old = data?.[from] ?? snapshot(from),
+      next = data?.[to] ?? snapshot(to);
     const all = [
       ...next,
       ...old.filter((x) => !next.some((y) => x.path === y.path)),
@@ -196,7 +385,7 @@ export function Versions() {
       };
     });
     return [old, next, all, states] as const;
-  }, [from, to]);
+  }, [from, to, data]);
   const item = states.find((f) => f.path === focus) || states[0];
   const colors = {
     Added: "#34d399",
@@ -204,7 +393,11 @@ export function Versions() {
     Modified: "#fbbf24",
     Unchanged: "#818ba2",
   };
-  const branches = ["release · a82f31", "develop · b72e14", "main · c840da"];
+  const branches = labels ?? [
+    "release · a82f31",
+    "develop · b72e14",
+    "main · c840da",
+  ];
   const select = (v, fn) => (
     <select value={v} onChange={(e) => fn(+e.target.value)}>
       {branches.map((x, i) => (
@@ -226,7 +419,11 @@ export function Versions() {
   return (
     <div className="stack">
       <div className="row">
-        {select(from, a)} → {select(to, b)}
+        {!data && (
+          <>
+            {select(from, a)} → {select(to, b)}
+          </>
+        )}
         <button
           className="primary"
           onClick={() => {
@@ -236,7 +433,7 @@ export function Versions() {
             );
           }}
         >
-          Compare versions
+          {data ? "Focus first change" : "Compare versions"}
         </button>
       </div>
       <Metrics
@@ -261,16 +458,18 @@ export function Versions() {
             {x}
           </button>
         ))}
-        <label>
-          Target timeline
-          <input
-            type="range"
-            min="0"
-            max="2"
-            value={to}
-            onChange={(e) => b(+e.target.value)}
-          />
-        </label>
+        {!data && (
+          <label>
+            Target timeline
+            <input
+              type="range"
+              min="0"
+              max="2"
+              value={to}
+              onChange={(e) => b(+e.target.value)}
+            />
+          </label>
+        )}
       </div>
       <div className="row">
         {Object.entries(colors).map(([k, c]) => (
