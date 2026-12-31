@@ -719,3 +719,19 @@ textarea {
     display: none;
   }
 }
+.table-scroll {
+  overflow: auto;
+  max-width: 100%;
+}
+.table-scroll td {
+  white-space: nowrap;
+}
+.map .canvas:not(:fullscreen) {
+  height: 330px;
+}
+.zone {
+  cursor: pointer;
+}
+.zone input[hidden] {
+  display: none;
+}

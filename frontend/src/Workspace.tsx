@@ -1,5 +1,8 @@
 import { useState, useEffect } from "react";
-import { api, date, go, palette, Run } from "./data";
+import { Diagram, MapCard } from "./Diagram";
+import { Graph } from "./Graph";
+import { CloudUpload } from "lucide-react";
+import { FileInfo, api, date, go, palette, Run } from "./data";
 import {
   Archive,
   Network,
@@ -17,12 +20,12 @@ export function Metrics({ values }: { values: Record<string, number> }) {
       {Object.entries(values).map(([name, value], i) => {
         const Icon = [FolderGit2, Files, Network, CheckCircle2][i % 4];
         return (
-          <div className="card" key={name}>
-            <div className="row">
-              <Icon style={{ color: palette[i % 6] }} />
+          <div className="card row" key={name}>
+            <Icon />
+            <div>
               {name}
+              <strong key={value}>{value.toLocaleString()}</strong>
             </div>
-            <strong key={value}>{value.toLocaleString()}</strong>
           </div>
         );
       })}
@@ -79,10 +82,165 @@ export function Languages({ runs }: { runs: Run[] }) {
     </div>
   );
 }
+function RecentMap({ run }: { run: Run }) {
+  const [files, set] = useState<FileInfo[]>([]);
+  const [error, fail] = useState("");
+  useEffect(() => {
+    let active = true;
+    api("runs/" + run.id + "/map")
+      .then((rows) => {
+        if (active)
+          set(
+            rows.map((f) => ({
+              ...f,
+              language: f.path.split(".").pop(),
+              lines: 0,
+              code: "",
+              symbols: [],
+              imports: [],
+              unknown: [],
+              error: "",
+            })),
+          );
+      })
+      .catch((e) => active && fail(String(e)));
+    return () => {
+      active = false;
+    };
+  }, [run.id]);
+  const target = "run/" + run.id + "/explorer";
+  return (
+    <div className="card map stack">
+      <div className="row between">
+        <span className="row">
+          <FolderGit2 />
+          {run.name}
+        </span>
+        <span className="muted">
+          <GitBranch /> {run.branch}
+        </span>
+      </div>
+      {files.length ? (
+        <Graph files={files} pick={() => go(target)} />
+      ) : (
+        <p>{error || "Loading map…"}</p>
+      )}
+      <div className="row between">
+        <span className="muted">
+          Showing {files.length} of {run.stats.files} files
+        </span>
+        <a href={"#" + target}>
+          Open explorer <ArrowUpRight />
+        </a>
+      </div>
+    </div>
+  );
+}
+function Rows({
+  rows,
+  history = false,
+  refresh,
+}: {
+  rows: Run[];
+  history?: boolean;
+  refresh?: Function;
+}) {
+  return (
+    <div className="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            {[
+              "Repository",
+              "Branch",
+              history ? "Run" : "Language",
+              history ? "Duration" : "Files",
+              "Status",
+              "Started",
+              "Actions",
+            ].map((label) => (
+              <th key={label}>{label}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const href =
+              "#run/" +
+              r.id +
+              "/" +
+              (r.status === "Complete" ? "overview" : "progress");
+            return (
+              <tr key={r.id}>
+                <td>
+                  <a href={href}>
+                    <FolderGit2 />
+                    {r.name}
+                  </a>
+                </td>
+                <td>
+                  <GitBranch />
+                  {r.branch}
+                </td>
+                <td>
+                  {history
+                    ? "#" + r.id
+                    : Object.keys(r.stats.languages || {}).join(", ") || "—"}
+                </td>
+                <td>
+                  {history
+                    ? r.ended
+                      ? (r.ended - r.started).toFixed(2) + "s"
+                      : "—"
+                    : (r.stats.files ?? "—")}
+                </td>
+                <td>
+                  <span className={r.status === "Complete" ? "pill" : ""}>
+                    {r.status}
+                  </span>
+                </td>
+                <td>{date(r.started)}</td>
+                <td>
+                  <div className="row">
+                    <a aria-label={"Open " + r.name} href={href}>
+                      <ArrowUpRight />
+                    </a>
+                    {refresh && !!r.ended && (
+                      <button aria-label="Reanalyze" onClick={() => repeat(r)}>
+                        <RotateCw />
+                      </button>
+                    )}
+                    {refresh && !history && (
+                      <button
+                        aria-label="Delete repository"
+                        onClick={async () => {
+                          if (
+                            confirm(
+                              "Delete " + r.name + " and all its analyses?",
+                            )
+                          ) {
+                            await api("repos/" + r.repo, {}, "DELETE");
+                            refresh();
+                          }
+                        }}
+                      >
+                        <Trash2 />
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 export function Dashboard({ runs, repos, page, user, refresh }) {
   const [q, search] = useState(""),
     [filter, set] = useState(""),
-    [list, view] = useState(false),
+    [list, view] = useState(true),
     [asc, sort] = useState(false),
     [limit, more] = useState(10);
   const history = page === "history",
@@ -100,22 +258,38 @@ export function Dashboard({ runs, repos, page, user, refresh }) {
   );
   if (asc) filtered.reverse();
   const sum = (k) => repos.reduce((s, r) => s + (r.stats[k] || 0), 0);
+  const latest = runs.find((r) => r.status === "Complete");
+  if (home)
+    return (
+      <div className="stack">
+        <Metrics
+          values={{
+            Repositories: repos.length,
+            "Files analyzed": sum("files"),
+            Dependencies: sum("dependencies"),
+            "Completed runs": runs.filter((r) => r.status === "Complete")
+              .length,
+          }}
+        />
+        <div className="split">
+          {latest ? <RecentMap run={latest} key={latest.id} /> : <MapCard />}
+          <Import quick />
+        </div>
+        <div className="card">
+          <div className="row between">
+            <h3>Recent repositories</h3>
+            <a href="#repositories">View all →</a>
+          </div>
+          {repos.length ? (
+            <Rows rows={repos.slice(0, 3)} />
+          ) : (
+            <p>Import your first project to see it here.</p>
+          )}
+        </div>
+      </div>
+    );
   return (
     <div className="stack">
-      {home && (
-        <>
-          <h2>Welcome back, {user.name.split(" ")[0]}</h2>
-          <Metrics
-            values={{
-              Repositories: repos.length,
-              Files: sum("files"),
-              Dependencies: sum("dependencies"),
-              "Completed runs": runs.filter((r) => r.status === "Complete")
-                .length,
-            }}
-          />
-        </>
-      )}
       {!runs.length ? (
         <div className="card empty">
           <FolderGit2 />
@@ -133,7 +307,7 @@ export function Dashboard({ runs, repos, page, user, refresh }) {
           </div>
         </div>
       ) : (
-        <div className={home ? "split" : ""}>
+        <div className="card">
           <div className="stack">
             <div className="row">
               <input
@@ -157,106 +331,101 @@ export function Dashboard({ runs, repos, page, user, refresh }) {
                 </button>
               )}
             </div>
-            <div className={list || history || home ? "stack" : "grid2"}>
-              {!filtered.length && (
-                <p>No matches. Try another name or filter.</p>
-              )}
-              {filtered.slice(0, limit).map((r) => (
-                <article className="card stack" key={r.id}>
-                  <div className="row between">
-                    <a
-                      href={
-                        "#run/" +
-                        r.id +
-                        "/" +
-                        (r.status === "Complete" ? "overview" : "progress")
-                      }
-                      className="row"
-                    >
-                      <FolderGit2 />
-                      {r.name}
-                      <ArrowUpRight />
-                    </a>
-                    <small>{r.status}</small>
-                  </div>
-                  {!history && r.description && <p>{r.description}</p>}
-                  <div className="row muted">
-                    <GitBranch />
-                    {r.branch} · {date(r.started)}{" "}
-                    {r.ended
-                      ? " · " + (r.ended - r.started).toFixed(2) + "s"
-                      : ""}
-                  </div>
-                  {r.stats.files && (
-                    <>
-                      <div className="bar">
-                        {Object.entries(r.stats.languages).map(([l, n], i) => (
-                          <div
-                            title={l + " · " + n}
-                            key={l}
-                            style={{ flex: n, background: palette[i % 6] }}
-                          />
-                        ))}
-                      </div>
-                      <span>
-                        {Object.keys(r.stats.languages).join(", ")} ·{" "}
-                        {r.stats.files} files · {r.stats.dependencies}{" "}
-                        dependencies
-                      </span>
-                    </>
-                  )}
-                  <div className="row">
-                    {r.status === "Complete" && (
-                      <a className="btn" href={"#run/" + r.id + "/explorer"}>
-                        Open explorer
-                      </a>
-                    )}
-                    {!!r.ended && (
-                      <button onClick={() => repeat(r)}>
-                        <RotateCw />
-                        {r.status === "Complete" ? "Reanalyze" : "Retry"}
-                      </button>
-                    )}
-                    {!history && (
-                      <button
-                        aria-label="Delete repository"
-                        onClick={async () => {
-                          if (
-                            confirm(
-                              "Delete " + r.name + " and all its analyses?",
-                            )
-                          ) {
-                            await api("repos/" + r.repo, {}, "DELETE");
-                            refresh();
-                          }
-                        }}
+            {(list || history) && filtered.length > 0 ? (
+              <Rows
+                rows={filtered.slice(0, limit)}
+                history={history}
+                refresh={refresh}
+              />
+            ) : (
+              <div className="grid2">
+                {!filtered.length && (
+                  <p>No matches. Try another name or filter.</p>
+                )}
+                {filtered.slice(0, limit).map((r) => (
+                  <article className="card stack" key={r.id}>
+                    <div className="row between">
+                      <a
+                        href={
+                          "#run/" +
+                          r.id +
+                          "/" +
+                          (r.status === "Complete" ? "overview" : "progress")
+                        }
+                        className="row"
                       >
-                        <Trash2 />
-                      </button>
+                        <FolderGit2 />
+                        {r.name}
+                        <ArrowUpRight />
+                      </a>
+                      <small>{r.status}</small>
+                    </div>
+                    {!history && r.description && <p>{r.description}</p>}
+                    <div className="row muted">
+                      <GitBranch />
+                      {r.branch} · {date(r.started)}{" "}
+                      {r.ended
+                        ? " · " + (r.ended - r.started).toFixed(2) + "s"
+                        : ""}
+                    </div>
+                    {r.stats.files && (
+                      <>
+                        <div className="bar">
+                          {Object.entries(r.stats.languages).map(
+                            ([l, n], i) => (
+                              <div
+                                title={l + " · " + n}
+                                key={l}
+                                style={{ flex: n, background: palette[i % 6] }}
+                              />
+                            ),
+                          )}
+                        </div>
+                        <span>
+                          {Object.keys(r.stats.languages).join(", ")} ·{" "}
+                          {r.stats.files} files · {r.stats.dependencies}{" "}
+                          dependencies
+                        </span>
+                      </>
                     )}
-                  </div>
-                </article>
-              ))}
-            </div>
+                    <div className="row">
+                      {r.status === "Complete" && (
+                        <a className="btn" href={"#run/" + r.id + "/explorer"}>
+                          Open explorer
+                        </a>
+                      )}
+                      {!!r.ended && (
+                        <button onClick={() => repeat(r)}>
+                          <RotateCw />
+                          {r.status === "Complete" ? "Reanalyze" : "Retry"}
+                        </button>
+                      )}
+                      {!history && (
+                        <button
+                          aria-label="Delete repository"
+                          onClick={async () => {
+                            if (
+                              confirm(
+                                "Delete " + r.name + " and all its analyses?",
+                              )
+                            ) {
+                              await api("repos/" + r.repo, {}, "DELETE");
+                              refresh();
+                            }
+                          }}
+                        >
+                          <Trash2 />
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
             {filtered.length > limit && (
               <button onClick={() => more(limit + 10)}>Load more</button>
             )}
           </div>
-          {home && (
-            <div className="stack">
-              <Languages runs={repos} />
-              <div className="card stack">
-                <h3>Recent activity</h3>
-                {runs.slice(0, 4).map((r) => (
-                  <a key={r.id} href={"#run/" + r.id + "/progress"}>
-                    {r.name} · {r.status}
-                    <p>{date(r.started)}</p>
-                  </a>
-                ))}
-                <a href="#history">All analysis history →</a>
-              </div>
-            </div>
-          )}
         </div>
       )}
     </div>
@@ -266,7 +435,29 @@ export async function repeat(run: Run) {
   if (!run.url && run.status !== "Complete") return go("new");
   go("run/" + (await api("repos/" + run.repo, {})) + "/progress");
 }
-export function Import() {
+export function Import({ quick = false } = {}) {
+  if (quick) return <Source quick />;
+  return (
+    <div className="split">
+      <Source quick={false} />
+      <div className="card stack">
+        <small>Getting started</small>
+        <h3>Choose your source</h3>
+        <p>
+          Connect a public GitHub branch or upload a ZIP. Remove credentials
+          before importing.
+        </p>
+        <h3>What gets analyzed?</h3>
+        <p>
+          ArchLens reads Python, JavaScript and TypeScript files to find
+          definitions and imports. It never runs your code.
+        </p>
+        <Diagram />
+      </div>
+    </div>
+  );
+}
+function Source({ quick }: { quick: boolean }) {
   const [zip, choose] = useState(false),
     [file, upload] = useState<File>(),
     [url, change] = useState(""),
@@ -278,6 +469,7 @@ export function Import() {
       error("Choose a ZIP under 12 MiB");
       return;
     }
+    choose(true);
     upload(f);
     error("");
   }
@@ -306,59 +498,96 @@ export function Import() {
     }
   }
   return (
-    <form onSubmit={submit} className="card stack narrow">
-      <small>01 / Source</small>
-      <div className="grid2">
-        {["Public GitHub", "Upload ZIP"].map((s, i) => (
-          <button
-            type="button"
-            key={s}
-            className={zip === !!i ? "active" : ""}
-            onClick={() => {
-              choose(!!i);
-              error("");
+    <form onSubmit={submit} className="card stack">
+      <h3>Import repository</h3>
+      {quick && !zip && !meta ? (
+        <>
+          <label>
+            GitHub URL
+            <input
+              type="url"
+              required
+              placeholder="https://github.com/owner/repo"
+              value={url}
+              onChange={(e) => change(e.target.value)}
+            />
+          </label>
+          <label
+            className="zone"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              select(e.dataTransfer.files[0]);
             }}
           >
-            {i ? <Archive /> : <FolderGit2 />}
-            {s}
-          </button>
-        ))}
-      </div>
-      {zip ? (
-        <label
-          className="drop"
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault();
-            select(e.dataTransfer.files[0]);
-          }}
-        >
-          {file?.name || "Drop a ZIP here or browse · 12 MiB max"}
-          <input
-            type="file"
-            accept=".zip"
-            onChange={(e) => select(e.target.files![0])}
-          />
-          {file && (
-            <button type="button" onClick={() => upload(undefined)}>
-              Remove
-            </button>
-          )}
-        </label>
+            <CloudUpload />
+            <div>
+              Drop a ZIP file or <b>browse</b>
+            </div>
+            <p>Up to 12 MiB</p>
+            <input
+              hidden
+              type="file"
+              accept=".zip"
+              onChange={(e) => select(e.target.files![0])}
+            />
+          </label>
+        </>
       ) : (
-        <label>
-          Repository URL
-          <input
-            required
-            type="url"
-            placeholder="https://github.com/owner/project"
-            value={url}
-            onChange={(e) => {
-              change(e.target.value);
-              set(undefined);
-            }}
-          />
-        </label>
+        <>
+          <div className="grid2">
+            {["Public GitHub", "Upload ZIP"].map((s, i) => (
+              <button
+                type="button"
+                key={s}
+                className={zip === !!i ? "active" : ""}
+                onClick={() => {
+                  choose(!!i);
+                  error("");
+                }}
+              >
+                {i ? <Archive /> : <FolderGit2 />}
+                {s}
+              </button>
+            ))}
+          </div>
+          {zip ? (
+            <label
+              className="drop"
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                select(e.dataTransfer.files[0]);
+              }}
+            >
+              {file?.name || "Drop a ZIP here or browse · 12 MiB max"}
+              <input
+                type="file"
+                accept=".zip"
+                onChange={(e) => select(e.target.files![0])}
+              />
+              {file && (
+                <button type="button" onClick={() => upload(undefined)}>
+                  Remove
+                </button>
+              )}
+            </label>
+          ) : (
+            <label>
+              Repository URL
+              <input
+                required
+                type="url"
+                placeholder="https://github.com/owner/project"
+                value={url}
+                onChange={(e) => {
+                  change(e.target.value);
+                  set(undefined);
+                }}
+              />
+            </label>
+          )}
+        </>
       )}
       {(zip ? file : meta) && (
         <>
